@@ -18,7 +18,7 @@ export async function GET() {
 
     const { data, error } = await supabase
       .from('companies_da')
-      .select('id, company_name, sector, da_profile, reference_poster_url, logo_url, created_at')
+      .select('id, company_name, da_profile, reference_poster_url, logo_url, created_at')
       .order('created_at', { ascending: false });
 
     if (error) {
@@ -32,7 +32,7 @@ export async function GET() {
         ...profile,
         id: row.id,
         companyName: row.company_name || profile.companyName,
-        sector: row.sector || profile.sector,
+        sector: profile.sector || 'Entreprise',
         referencePosterUrl: row.reference_poster_url || profile.referencePosterUrl,
         logoUrl: row.logo_url ?? profile.logoUrl ?? '',
         createdAt: row.created_at,

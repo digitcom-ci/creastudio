@@ -216,7 +216,6 @@ export async function POST(request: NextRequest) {
         .from('companies_da')
         .insert({
           company_name: extractedProfile.companyName,
-          sector: extractedProfile.sector,
           da_profile: extractedProfile,
           reference_poster_url: extractedProfile.referencePosterUrl,
           logo_url: extractedProfile.logoUrl || null,

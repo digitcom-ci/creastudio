@@ -202,10 +202,27 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error('[generate] Erreur:', error);
+    const errObj = error as { status?: number; body?: { detail?: string }; message?: string };
+    const detail = errObj?.body?.detail || errObj?.message || '';
+
+    if (
+      errObj?.status === 403 ||
+      /exhausted balance|locked|billing/i.test(detail)
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            'Solde Fal.ai épuisé (403). Rechargez votre compte sur fal.ai/dashboard/billing pour générer les visuels FLUX & BiRefNet.',
+        },
+        { status: 402 }
+      );
+    }
+
     return NextResponse.json(
       {
-        error:
-          'Erreur lors de la génération de l’affiche. Vérifiez vos clés Gemini / Fal.ai et réessayez.',
+        error: detail
+          ? `Erreur de génération : ${detail.slice(0, 180)}`
+          : 'Erreur lors de la génération de l’affiche. Vérifiez vos clés Gemini / Fal.ai.',
       },
       { status: 500 }
     );
