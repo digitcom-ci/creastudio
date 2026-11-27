@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { GoogleGenAI } from '@google/genai';
+import { generateJsonWithGemini } from '@/lib/gemini/client';
 import { EXTRACT_DA_SYSTEM_PROMPT } from '@/lib/gemini/prompts';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
 import type { CompanyDAProfile } from '@/types/brand-da';
@@ -95,12 +95,10 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // 2. Appel Google Gemini 2.5 Flash Vision (JSON strict)
-    const ai = new GoogleGenAI({ apiKey: geminiKey });
-
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents: [
+    // 2. Appel Google Gemini Vision (JSON strict avec bascule automatique de modèle)
+    const { text: rawText } = await generateJsonWithGemini(
+      geminiKey,
+      [
         {
           role: 'user',
           parts: [
@@ -120,13 +118,9 @@ export async function POST(request: NextRequest) {
           ],
         },
       ],
-      config: {
-        responseMimeType: 'application/json',
-        temperature: 0.2,
-      },
-    });
+      0.2
+    );
 
-    const rawText = response.text || '{}';
     const parsed = JSON.parse(rawText);
 
     const extractedProfile: CompanyDAProfile = {

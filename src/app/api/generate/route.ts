@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { GoogleGenAI } from '@google/genai';
 import { fal } from '@fal-ai/client';
+import { generateJsonWithGemini } from '@/lib/gemini/client';
 import { buildGeneratePosterPrompt } from '@/lib/gemini/prompts';
 import {
   createSupabaseAdminClient,
@@ -61,9 +61,8 @@ export async function POST(request: NextRequest) {
     }
 
     // -------------------------------------------------------------------------
-    // ÉTAPE A : Textes calibrés + Prompt visuel sans texte (Gemini 2.5 Flash)
+    // ÉTAPE A : Textes calibrés + Prompt visuel sans texte (Gemini Flash)
     // -------------------------------------------------------------------------
-    const ai = new GoogleGenAI({ apiKey: geminiKey });
     const systemPrompt = buildGeneratePosterPrompt(
       daProfile,
       prompt,
@@ -71,16 +70,13 @@ export async function POST(request: NextRequest) {
       Boolean(productImageDataUrl)
     );
 
-    const geminiResp = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents: systemPrompt,
-      config: {
-        responseMimeType: 'application/json',
-        temperature: 0.4,
-      },
-    });
+    const { text: geminiText } = await generateJsonWithGemini(
+      geminiKey,
+      systemPrompt,
+      0.4
+    );
 
-    const parsed = JSON.parse(geminiResp.text || '{}');
+    const parsed = JSON.parse(geminiText);
     const copy: PosterCopyContent = parsed.copy || daProfile.defaultCopy;
     const visualPrompt: string =
       parsed.visualPrompt ||

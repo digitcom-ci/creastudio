@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { GoogleGenAI } from '@google/genai';
+import { generateJsonWithGemini } from '@/lib/gemini/client';
 import { buildGeneratePosterPrompt } from '@/lib/gemini/prompts';
 import type { CompanyDAProfile, PosterFormat } from '@/types/brand-da';
 
@@ -34,7 +34,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const ai = new GoogleGenAI({ apiKey: geminiKey });
     const fullPrompt = buildGeneratePosterPrompt(
       daProfile,
       prompt,
@@ -42,16 +41,8 @@ export async function POST(request: NextRequest) {
       hasProductPhoto
     );
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents: fullPrompt,
-      config: {
-        responseMimeType: 'application/json',
-        temperature: 0.4,
-      },
-    });
-
-    const parsed = JSON.parse(response.text || '{}');
+    const { text } = await generateJsonWithGemini(geminiKey, fullPrompt, 0.4);
+    const parsed = JSON.parse(text);
 
     return NextResponse.json({
       copy: parsed.copy || daProfile.defaultCopy,
