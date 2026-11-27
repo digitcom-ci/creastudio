@@ -5,7 +5,6 @@ import {
   Download,
   Film,
   Info,
-  Layers,
   Loader2,
   RectangleVertical,
   Sparkles,
@@ -49,12 +48,12 @@ export function TopBar({
     <header className="sticky top-0 z-30 border-b border-studio-border bg-white/95 backdrop-blur">
       {/* Bandeau discret Mode Démo */}
       {showDemoBanner && (
-        <div className="border-b border-blue-100 bg-blue-50/90 px-4 py-1.5 text-center text-xs font-medium text-blue-800">
+        <div className="border-b border-orange-200/80 bg-studio-primarySoft px-4 py-1.5 text-center text-xs font-medium text-[#8A3B12]">
           <span className="inline-flex items-center gap-1.5">
             <Info className="h-3.5 w-3.5 shrink-0 text-studio-primary" />
             <span>
               <strong>Mode Démo actif</strong> — Ajoutez vos clés API dans{' '}
-              <code className="rounded bg-blue-100 px-1.5 py-0.5 font-mono text-[11px]">
+              <code className="rounded bg-orange-100 px-1.5 py-0.5 font-mono text-[11px] text-studio-accent">
                 .env.local
               </code>{' '}
               pour connecter Gemini, Fal.ai et Supabase.
@@ -64,22 +63,22 @@ export function TopBar({
       )}
 
       {/* Barre principale */}
-      <div className="mx-auto flex max-w-[1640px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        {/* Identité produit */}
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-studio-primary text-white shadow-sm">
-            <Layers className="h-5 w-5" />
-          </div>
-          <div>
+      <div className="mx-auto flex max-w-[1640px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+        {/* Identité produit : Logo officiel CREA Studio */}
+        <div className="flex items-center gap-3">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/logo-crea-studio.png"
+            alt="CREA Studio"
+            className="h-11 w-auto object-contain"
+          />
+          <div className="hidden border-l border-studio-border pl-3 sm:block">
             <div className="flex items-center gap-2">
-              <h1 className="text-base font-bold tracking-tight text-studio-ink">
-                CREA Studio
-              </h1>
-              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-studio-success ring-1 ring-emerald-200">
+              <span className="rounded-full bg-studio-accentSoft px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-studio-accent ring-1 ring-red-200/80">
                 DA Verrouillée
               </span>
             </div>
-            <p className="text-[11px] text-studio-muted">
+            <p className="mt-0.5 text-[11px] text-studio-muted">
               Affiches publicitaires HD & Stories Motion fidèles à votre charte
             </p>
           </div>
@@ -126,7 +125,7 @@ export function TopBar({
               type="button"
               onClick={onExportPng}
               disabled={isExportingPng}
-              className="inline-flex items-center gap-2 rounded-xl bg-studio-primary px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-studio-primaryHover disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-xl bg-studio-accent px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-studio-accentHover disabled:opacity-60"
             >
               {isExportingPng ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -140,7 +139,7 @@ export function TopBar({
               type="button"
               onClick={onExportMotion}
               disabled={isExportingMotion}
-              className="inline-flex items-center gap-2 rounded-xl bg-studio-primary px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-studio-primaryHover disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-xl bg-studio-accent px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-studio-accentHover disabled:opacity-60"
             >
               {isExportingMotion ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

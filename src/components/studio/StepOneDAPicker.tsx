@@ -36,7 +36,7 @@ export function StepOneDAPicker({
     <section className="rounded-2xl border border-studio-border bg-white p-4 shadow-card">
       <div className="mb-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-50 text-xs font-bold text-studio-primary ring-1 ring-blue-200">
+          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-studio-primarySoft text-xs font-bold text-studio-primary ring-1 ring-orange-200">
             1
           </span>
           <h2 className="text-sm font-bold text-studio-ink">
@@ -60,8 +60,8 @@ export function StepOneDAPicker({
               onClick={() => onSelect(da)}
               className={`group flex w-full items-center gap-3 rounded-xl border p-2.5 text-left transition ${
                 isSelected
-                  ? 'border-studio-primary bg-blue-50/60 ring-1 ring-studio-primary/30'
-                  : 'border-studio-border bg-white hover:border-slate-300 hover:bg-slate-50/70'
+                  ? 'border-studio-primary bg-studio-primarySoft/80 ring-1 ring-studio-primary/30'
+                  : 'border-studio-border bg-white hover:border-orange-200 hover:bg-studio-bg/70'
               }`}
             >
               {/* Miniature de l'affiche modèle */}
@@ -128,8 +128,8 @@ export function StepOneDAPicker({
         onClick={() => !isExtracting && fileInputRef.current?.click()}
         className={`mt-3 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-3 py-4 text-center transition ${
           isDragging
-            ? 'border-studio-primary bg-blue-50/70'
-            : 'border-slate-300 bg-studio-bg/70 hover:border-studio-primary/70 hover:bg-blue-50/30'
+            ? 'border-studio-primary bg-studio-primarySoft'
+            : 'border-studio-border bg-studio-bg/70 hover:border-studio-primary/70 hover:bg-studio-primarySoft/40'
         }`}
       >
         <input

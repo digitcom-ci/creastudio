@@ -265,7 +265,7 @@ export const PosterRenderer = forwardRef<HTMLDivElement, PosterRendererProps>(
               }}
               className={`inline-flex items-center rounded-full px-3 py-1 font-bold tracking-wider uppercase outline-none ${
                 isSquare ? 'text-[9px] sm:text-[10px]' : 'text-[9px] sm:text-[11px]'
-              } ${editable ? 'cursor-text hover:ring-2 hover:ring-blue-400/70' : ''}`}
+              } ${editable ? 'cursor-text hover:ring-2 hover:ring-orange-400/70' : ''}`}
             >
               {copy.badge}
             </span>
@@ -329,7 +329,7 @@ export const PosterRenderer = forwardRef<HTMLDivElement, PosterRendererProps>(
               isSquare
                 ? 'text-lg sm:text-xl md:text-2xl'
                 : 'text-xl sm:text-2xl md:text-[26px]'
-            } ${editable ? 'cursor-text rounded hover:ring-2 hover:ring-blue-400/60' : ''}`}
+            } ${editable ? 'cursor-text rounded hover:ring-2 hover:ring-orange-400/60' : ''}`}
           >
             {copy.headline}
           </h2>
@@ -356,7 +356,7 @@ export const PosterRenderer = forwardRef<HTMLDivElement, PosterRendererProps>(
               }}
               className={`w-full leading-snug outline-none ${
                 isSquare ? 'text-[10px] sm:text-xs' : 'text-[11px] sm:text-[13px]'
-              } ${editable ? 'cursor-text rounded hover:ring-2 hover:ring-blue-400/60' : ''}`}
+              } ${editable ? 'cursor-text rounded hover:ring-2 hover:ring-orange-400/60' : ''}`}
             >
               {copy.subheadline}
             </p>
@@ -411,7 +411,7 @@ export const PosterRenderer = forwardRef<HTMLDivElement, PosterRendererProps>(
               }}
               className={`w-full truncate font-semibold tracking-wider uppercase opacity-80 outline-none ${
                 isSquare ? 'text-[8px] sm:text-[9px]' : 'text-[9px] sm:text-[10px]'
-              } ${editable ? 'cursor-text rounded hover:ring-2 hover:ring-blue-400/60' : ''}`}
+              } ${editable ? 'cursor-text rounded hover:ring-2 hover:ring-orange-400/60' : ''}`}
             >
               {copy.footerText}
             </p>
@@ -423,13 +423,13 @@ export const PosterRenderer = forwardRef<HTMLDivElement, PosterRendererProps>(
           <div className="pointer-events-none absolute inset-0 z-20">
             {(
               [
-                ['logo', 'Zone Logo', '#2563EB'],
-                ['badge', 'Badge', '#059669'],
+                ['logo', 'Zone Logo', '#EB7D3C'],
+                ['badge', 'Badge', '#A61F1F'],
                 ['offerPill', 'Macaron Offre', '#D97706'],
-                ['headline', 'Titre Verrouillé', '#2563EB'],
-                ['subheadline', 'Sous-titre', '#2563EB'],
-                ['cta', 'CTA', '#059669'],
-                ['footer', 'Pied de page', '#64748B'],
+                ['headline', 'Titre Verrouillé', '#EB7D3C'],
+                ['subheadline', 'Sous-titre', '#EB7D3C'],
+                ['cta', 'CTA', '#A61F1F'],
+                ['footer', 'Pied de page', '#6B625B'],
               ] as const
             ).map(([zoneKey, label, color]) => {
               const z = layoutZones[zoneKey];
