@@ -3,14 +3,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { toPng } from 'html-to-image';
 import {
+  AlertCircle,
   CheckCircle2,
   Eye,
   Film,
   Image as ImageIcon,
   Layers,
   Sparkles,
+  UploadCloud,
+  Wand2,
 } from 'lucide-react';
-import { DEMO_COMPANY_DAS, createDemoVisualSvg } from '@/lib/demo-presets';
 import { TopBar } from '@/components/studio/TopBar';
 import { StepOneDAPicker } from '@/components/studio/StepOneDAPicker';
 import { StepTwoPromptForm } from '@/components/studio/StepTwoPromptForm';
@@ -20,134 +22,112 @@ import { RightCustomizePanel } from '@/components/studio/RightCustomizePanel';
 import type {
   CompanyDAProfile,
   GeneratedPosterData,
-  IntegrationStatus,
   PosterCopyContent,
   PosterFormat,
 } from '@/types/brand-da';
 
 /**
- * Orchestrateur principal de BrandDA Studio (parcours clair en 3 étapes).
+ * Orchestrateur principal CREA Studio v1.0 — Production opérationnelle.
+ * Démarre à zéro (sans données démo), charge les DA enregistrées depuis Supabase,
+ * et exécute le pipeline réel Gemini 2.5 Flash + Fal.ai (FLUX / BiRefNet / Wan I2V).
  */
 export function BrandDAStudio() {
-  const [companies, setCompanies] = useState<CompanyDAProfile[]>(DEMO_COMPANY_DAS);
-  const [selectedDAId, setSelectedDAId] = useState<string>(DEMO_COMPANY_DAS[0].id);
+  const [companies, setCompanies] = useState<CompanyDAProfile[]>([]);
+  const [selectedDAId, setSelectedDAId] = useState<string | null>(null);
+  const [isLoadingCompanies, setIsLoadingCompanies] = useState<boolean>(true);
+
   const [format, setFormat] = useState<PosterFormat>('9:16');
   const [activeTab, setActiveTab] = useState<'static' | 'motion'>('static');
   const [showLockedZones, setShowLockedZones] = useState<boolean>(false);
 
-  const [prompt, setPrompt] = useState<string>(DEMO_COMPANY_DAS[0].examplePrompts[0]);
+  const [prompt, setPrompt] = useState<string>('');
   const [productImagePreview, setProductImagePreview] = useState<string | null>(null);
   const [credits, setCredits] = useState<number>(25);
-  const [integrationStatus, setIntegrationStatus] =
-    useState<IntegrationStatus | null>(null);
+
+  const [generation, setGeneration] = useState<GeneratedPosterData | null>(null);
 
   const [isExtractingDA, setIsExtractingDA] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isExportingPng, setIsExportingPng] = useState(false);
   const [isExportingMotion, setIsExportingMotion] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(
+    null
+  );
 
-  const selectedDA =
-    companies.find((c) => c.id === selectedDAId) ?? companies[0];
-
-  const [generation, setGeneration] = useState<GeneratedPosterData>(() => ({
-    id: 'init-demo',
-    companyDaId: DEMO_COMPANY_DAS[0].id,
-    format: '9:16',
-    prompt: DEMO_COMPANY_DAS[0].examplePrompts[0],
-    copy: { ...DEMO_COMPANY_DAS[0].defaultCopy },
-    visualUrl: createDemoVisualSvg(
-      DEMO_COMPANY_DAS[0],
-      DEMO_COMPANY_DAS[0].examplePrompts[0],
-      '9:16'
-    ),
-    visualPrompt: '',
-    productCutoutUrl: null,
-    motionBgVideoUrl: null,
-    motionPlan: {
-      durationInFrames: 150,
-      fps: 30,
-      cameraZoom: { from: 1.0, to: 1.09 },
-      elementStaggerFrames: 8,
-      headlineAnimation: 'fade_scale',
-      badgePulse: true,
-      ambientMotionPrompt: 'Subtle golden studio lighting shimmer',
-    },
-    demoMode: true,
-    createdAt: new Date().toISOString(),
-  }));
-
+  const selectedDA = companies.find((c) => c.id === selectedDAId) ?? null;
   const posterRef = useRef<HTMLDivElement | null>(null);
 
-  const showToast = (message: string) => {
-    setToastMessage(message);
+  const showToast = (message: string, type: 'success' | 'error' = 'success') => {
+    setToast({ type, message });
     setTimeout(() => {
-      setToastMessage((prev) => (prev === message ? null : prev));
-    }, 4000);
+      setToast((prev) => (prev?.message === message ? null : prev));
+    }, 4500);
   };
 
-  // Vérification initiale des intégrations API (Gemini / Fal / Supabase)
+  // Chargement initial des DA sauvegardées dans Supabase
   useEffect(() => {
-    fetch('/api/status')
+    fetch('/api/companies-da')
       .then((res) => res.json())
-      .then((data: IntegrationStatus) => setIntegrationStatus(data))
-      .catch(() =>
-        setIntegrationStatus({
-          gemini: false,
-          fal: false,
-          supabase: false,
-          demoMode: true,
-        })
-      );
+      .then((data) => {
+        const list: CompanyDAProfile[] = Array.isArray(data.companies)
+          ? data.companies
+          : [];
+        setCompanies(list);
+        if (list.length > 0) {
+          setSelectedDAId(list[0].id);
+        }
+      })
+      .catch((err) => {
+        console.error('[companies-da] Erreur chargement:', err);
+      })
+      .finally(() => setIsLoadingCompanies(false));
   }, []);
 
-  // Sélection d'une autre DA d'entreprise
+  // Sélection d'une DA enregistrée
   const handleSelectDA = (da: CompanyDAProfile) => {
     setSelectedDAId(da.id);
-    const defaultPrompt = da.examplePrompts[0] || '';
-    setPrompt(defaultPrompt);
-    setGeneration({
-      id: `preview-${da.id}-${Date.now()}`,
-      companyDaId: da.id,
-      format,
-      prompt: defaultPrompt,
-      copy: { ...da.defaultCopy },
-      visualUrl: createDemoVisualSvg(da, defaultPrompt, format),
-      visualPrompt: '',
-      productCutoutUrl: productImagePreview,
-      motionBgVideoUrl: null,
-      motionPlan: {
-        durationInFrames: 150,
-        fps: 30,
-        cameraZoom: { from: 1.0, to: 1.09 },
-        elementStaggerFrames: 8,
-        headlineAnimation: da.id === 'da-klaman' ? 'fade_scale' : 'slide_up',
-        badgePulse: true,
-        ambientMotionPrompt: `Subtle ambient light movement matching ${da.photographyStyle.mood}`,
-      },
-      demoMode: integrationStatus?.demoMode ?? true,
-      createdAt: new Date().toISOString(),
-    });
+    if (generation && generation.companyDaId !== da.id) {
+      setGeneration(null);
+    }
+  };
+
+  // Suppression d'une DA enregistrée
+  const handleDeleteDA = async (id: string) => {
+    try {
+      await fetch(`/api/companies-da?id=${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      setCompanies((prev) => {
+        const next = prev.filter((c) => c.id !== id);
+        if (selectedDAId === id) {
+          setSelectedDAId(next[0]?.id ?? null);
+          setGeneration(null);
+        }
+        return next;
+      });
+      showToast('Direction Artistique supprimée.');
+    } catch {
+      showToast('Impossible de supprimer cette DA.', 'error');
+    }
   };
 
   // Changement de format Story 9:16 <-> Post 1:1
   const handleFormatChange = (nextFormat: PosterFormat) => {
     setFormat(nextFormat);
-    setGeneration((prev) => ({
-      ...prev,
-      format: nextFormat,
-      visualUrl: prev.visualUrl.startsWith('data:image/svg+xml')
-        ? createDemoVisualSvg(selectedDA, prev.prompt, nextFormat)
-        : prev.visualUrl,
-    }));
+    if (generation) {
+      setGeneration((prev) => (prev ? { ...prev, format: nextFormat } : null));
+    }
   };
 
-  // ÉTAPE 1 : Import & extraction automatique d'une nouvelle affiche modèle
-  const handleImportPoster = async (file: File) => {
+  // ÉTAPE 1 : Import & extraction automatique via Gemini 2.5 Flash Vision + Supabase
+  const handleImportPoster = async (file: File, companyName?: string) => {
     setIsExtractingDA(true);
     try {
       const formData = new FormData();
       formData.append('file', file);
+      if (companyName) {
+        formData.append('companyName', companyName);
+      }
 
       const res = await fetch('/api/extract-da', {
         method: 'POST',
@@ -156,25 +136,41 @@ export function BrandDAStudio() {
 
       const data = await res.json();
       if (!res.ok || !data.profile) {
-        throw new Error(data.error || 'Erreur extraction DA');
+        throw new Error(data.error || 'Erreur lors de l’analyse Vision.');
       }
 
       const newProfile: CompanyDAProfile = data.profile;
       setCompanies((prev) => [newProfile, ...prev]);
-      handleSelectDA(newProfile);
+      setSelectedDAId(newProfile.id);
+      setGeneration(null);
+      setPrompt('');
       showToast(
         `DA "${newProfile.companyName}" extraite et verrouillée avec succès !`
       );
     } catch (err) {
       console.error(err);
-      showToast('Impossible d’analyser cette image. Essayez un PNG ou JPG.');
+      showToast(
+        err instanceof Error
+          ? err.message
+          : 'Impossible d’analyser cette image.',
+        'error'
+      );
     } finally {
       setIsExtractingDA(false);
     }
   };
 
-  // ÉTAPE 2 : Génération de la nouvelle affiche dans la DA verrouillée
+  // ÉTAPE 2 : Génération réelle (Gemini 2.5 Flash + Fal.ai BiRefNet / FLUX)
   const handleGenerate = async () => {
+    if (!selectedDA) {
+      showToast('Importez d’abord une affiche modèle à l’étape 1.', 'error');
+      return;
+    }
+    if (!prompt.trim()) {
+      showToast('Décrivez ce que vous souhaitez annoncer.', 'error');
+      return;
+    }
+
     setIsGenerating(true);
     try {
       const res = await fetch('/api/generate', {
@@ -182,7 +178,7 @@ export function BrandDAStudio() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           daProfile: selectedDA,
-          prompt,
+          prompt: prompt.trim(),
           format,
           productImageDataUrl: productImagePreview,
         }),
@@ -190,7 +186,7 @@ export function BrandDAStudio() {
 
       const data = await res.json();
       if (!res.ok || !data.generation) {
-        throw new Error(data.error || 'Erreur génération');
+        throw new Error(data.error || 'Erreur lors de la génération.');
       }
 
       setGeneration(data.generation);
@@ -203,42 +199,70 @@ export function BrandDAStudio() {
       showToast('Nouvelle affiche générée dans le respect strict de la DA !');
     } catch (err) {
       console.error(err);
-      showToast('Une erreur est survenue lors de la génération.');
+      showToast(
+        err instanceof Error
+          ? err.message
+          : 'Erreur lors de la génération de l’affiche.',
+        'error'
+      );
     } finally {
       setIsGenerating(false);
     }
   };
 
-  // Édition directe des textes (depuis la colonne droite ou au clic sur l'affiche)
+  // Édition directe des textes
   const handleCopyChange = (field: keyof PosterCopyContent, value: string) => {
-    setGeneration((prev) => ({
-      ...prev,
-      copy: {
-        ...prev.copy,
-        [field]: value,
-      },
-    }));
+    setGeneration((prev) =>
+      prev
+        ? {
+            ...prev,
+            copy: {
+              ...prev.copy,
+              [field]: value,
+            },
+          }
+        : null
+    );
   };
 
-  // Remplacement du logo de la DA active
-  const handleLogoReplace = (logoDataUrl: string) => {
+  // Remplacement et persistance du logo dans Supabase
+  const handleLogoReplace = async (logoDataUrl: string) => {
+    if (!selectedDA) return;
+
     setCompanies((prev) =>
       prev.map((c) =>
         c.id === selectedDA.id ? { ...c, logoUrl: logoDataUrl } : c
       )
     );
-    showToast('Logo de l’entreprise mis à jour sur l’affiche.');
+
+    try {
+      const res = await fetch('/api/companies-da', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: selectedDA.id, logoDataUrl }),
+      });
+      const data = await res.json();
+      if (res.ok && data.logoUrl) {
+        setCompanies((prev) =>
+          prev.map((c) =>
+            c.id === selectedDA.id ? { ...c, logoUrl: data.logoUrl } : c
+          )
+        );
+      }
+      showToast('Logo de l’entreprise enregistré.');
+    } catch {
+      showToast('Logo appliqué localement.');
+    }
   };
 
-  // Export PNG haute définition (1080x1920 ou 1080x1080) via html-to-image
+  // Export PNG haute définition (1080x1920 ou 1080x1080)
   const handleExportPng = async () => {
-    if (!posterRef.current) return;
+    if (!posterRef.current || !selectedDA || !generation) return;
     const prevZones = showLockedZones;
     setIsExportingPng(true);
     setShowLockedZones(false);
 
     try {
-      // Laisse React masquer les guides avant capture
       await new Promise((r) => setTimeout(r, 80));
       const rect = posterRef.current.getBoundingClientRect();
       const targetWidth = 1080;
@@ -263,18 +287,19 @@ export function BrandDAStudio() {
       );
     } catch (err) {
       console.error('[export-png] Erreur:', err);
-      showToast('Erreur lors de l’export PNG.');
+      showToast('Erreur lors de l’export PNG.', 'error');
     } finally {
       setShowLockedZones(prevZones);
       setIsExportingPng(false);
     }
   };
 
-  // Export Story Motion (appelle /api/render-motion + export vidéo local si en Démo)
+  // Export Story Motion (MP4 / WebM 30 FPS)
   const handleExportMotion = async () => {
+    if (!selectedDA || !generation) return;
     setIsExportingMotion(true);
     try {
-      const res = await fetch('/api/render-motion', {
+      await fetch('/api/render-motion', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -285,10 +310,7 @@ export function BrandDAStudio() {
           format,
         }),
       });
-      const data = await res.json();
 
-      // Si le navigateur supporte MediaRecorder sur un Canvas, génère une vraie
-      // vidéo animée téléchargeable immédiatement en local (Mode Démo inclus)
       if (posterRef.current && typeof MediaRecorder !== 'undefined') {
         const prevZones = showLockedZones;
         setShowLockedZones(false);
@@ -309,7 +331,7 @@ export function BrandDAStudio() {
         });
 
         const canvas = document.createElement('canvas');
-        canvas.width = format === '9:16' ? 720 : 720;
+        canvas.width = 720;
         canvas.height = format === '9:16' ? 1280 : 720;
         const ctx = canvas.getContext('2d');
 
@@ -325,7 +347,7 @@ export function BrandDAStudio() {
           };
 
           recorder.start();
-          const totalFrames = 90; // 3 secondes fluides à 30 FPS
+          const totalFrames = 90;
           for (let f = 0; f < totalFrames; f++) {
             const progress = f / totalFrames;
             const scale = 1 + progress * 0.07;
@@ -362,20 +384,12 @@ export function BrandDAStudio() {
           a.click();
           URL.revokeObjectURL(url);
 
-          showToast(
-            `Story Motion (${ext.toUpperCase()}) exportée avec succès !`
-          );
-          return;
+          showToast(`Story Motion (${ext.toUpperCase()}) exportée avec succès !`);
         }
       }
-
-      showToast(
-        data.message ||
-          'Rendu Motion prêt (1080p, 30 FPS via @remotion/renderer).'
-      );
     } catch (err) {
       console.error('[export-motion] Erreur:', err);
-      showToast('Prévisualisation Remotion prête — réessayez l’export vidéo.');
+      showToast('Erreur lors de l’export vidéo.', 'error');
     } finally {
       setIsExportingMotion(false);
     }
@@ -385,24 +399,34 @@ export function BrandDAStudio() {
 
   return (
     <div className="min-h-screen bg-studio-bg text-studio-ink">
-      {/* Barre supérieure */}
+      {/* Barre supérieure épurée CREA Studio */}
       <TopBar
         format={format}
         onFormatChange={handleFormatChange}
         credits={credits}
         activeTab={activeTab}
+        canExport={Boolean(selectedDA && generation)}
         onExportPng={handleExportPng}
         onExportMotion={handleExportMotion}
         isExportingPng={isExportingPng}
         isExportingMotion={isExportingMotion}
-        integrationStatus={integrationStatus}
       />
 
-      {/* Toast discret de confirmation */}
-      {toastMessage && (
-        <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl border border-emerald-200 bg-white px-4 py-2.5 text-xs font-semibold text-studio-ink shadow-lg">
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-studio-success" />
-          <span>{toastMessage}</span>
+      {/* Notification toast */}
+      {toast && (
+        <div
+          className={`fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl border bg-white px-4 py-2.5 text-xs font-semibold shadow-lg ${
+            toast.type === 'error'
+              ? 'border-red-200 text-studio-accent'
+              : 'border-emerald-200 text-studio-ink'
+          }`}
+        >
+          {toast.type === 'error' ? (
+            <AlertCircle className="h-4 w-4 shrink-0 text-studio-accent" />
+          ) : (
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-studio-success" />
+          )}
+          <span>{toast.message}</span>
         </div>
       )}
 
@@ -412,10 +436,12 @@ export function BrandDAStudio() {
         <div className="space-y-4 lg:col-span-3">
           <StepOneDAPicker
             companies={companies}
-            selectedId={selectedDA.id}
+            selectedId={selectedDA?.id ?? null}
             onSelect={handleSelectDA}
+            onDelete={handleDeleteDA}
             onImportPoster={handleImportPoster}
             isExtracting={isExtractingDA}
+            isLoadingCompanies={isLoadingCompanies}
           />
           <StepTwoPromptForm
             selectedDA={selectedDA}
@@ -428,10 +454,10 @@ export function BrandDAStudio() {
           />
         </div>
 
-        {/* ZONE CENTRALE : Étape 3 (Comparateur côte-à-côte & Motion Story) */}
+        {/* ZONE CENTRALE : Étape 3 (Comparateur & Motion Story) */}
         <section className="lg:col-span-6">
           <div className="rounded-2xl border border-studio-border bg-white p-4 shadow-card sm:p-5">
-            {/* En-tête Étape 3 + Onglets + Case zones verrouillées */}
+            {/* En-tête Étape 3 + Onglets */}
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-studio-border pb-3.5">
               <div className="flex items-center gap-2">
                 <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-50 text-xs font-bold text-studio-success ring-1 ring-emerald-200">
@@ -442,7 +468,6 @@ export function BrandDAStudio() {
                 </h2>
               </div>
 
-              {/* Onglets Affiche Statique / Version Animée */}
               <div className="flex items-center rounded-xl border border-studio-border bg-studio-bg p-1">
                 <button
                   type="button"
@@ -459,7 +484,8 @@ export function BrandDAStudio() {
                 <button
                   type="button"
                   onClick={() => setActiveTab('motion')}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  disabled={!generation}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
                     activeTab === 'motion'
                       ? 'bg-white text-studio-primary shadow-sm ring-1 ring-studio-border'
                       : 'text-studio-muted hover:text-studio-ink'
@@ -471,128 +497,211 @@ export function BrandDAStudio() {
               </div>
             </div>
 
-            {/* Barre d'options : Afficher zones verrouillées */}
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-studio-bg px-3.5 py-2">
-              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-studio-ink">
-                <input
-                  type="checkbox"
-                  checked={showLockedZones}
-                  onChange={(e) => setShowLockedZones(e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-300 text-studio-primary focus:ring-studio-primary"
-                />
-                <Eye className="h-3.5 w-3.5 text-studio-primary" />
-                Afficher les zones verrouillées de la DA
-              </label>
-
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-studio-success ring-1 ring-emerald-200">
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                DA respectée à 100%
-              </span>
-            </div>
-
-            {/* VUE 1 : COMPARATEUR CÔTE-À-CÔTE (STATIQUE) */}
-            {activeTab === 'static' ? (
-              <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-2">
-                {/* Gauche : Affiche Modèle d'origine */}
+            {/* ÉTAT VIERGE : Aucune DA importée */}
+            {!selectedDA ? (
+              <div className="flex min-h-[460px] flex-col items-center justify-center rounded-2xl border-2 border-dashed border-studio-border bg-studio-bg/50 px-6 py-12 text-center">
+                <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-studio-primarySoft text-studio-primary ring-1 ring-orange-200">
+                  <UploadCloud className="h-7 w-7" />
+                </div>
+                <h3 className="text-base font-bold text-studio-ink">
+                  Bienvenue dans CREA Studio
+                </h3>
+                <p className="mt-2 max-w-md text-xs leading-relaxed text-studio-muted">
+                  Commencez par importer une affiche modèle de votre entreprise
+                  à l’étape 1. Gemini Vision extraira et verrouillera
+                  automatiquement vos couleurs HEX, votre typographie et vos
+                  zones graphiques.
+                </p>
+                <div className="mt-6 grid w-full max-w-md grid-cols-3 gap-2.5 text-left">
+                  <div className="rounded-xl border border-studio-border bg-white p-3">
+                    <span className="text-[10px] font-bold text-studio-primary">
+                      ÉTAPE 1
+                    </span>
+                    <p className="mt-0.5 text-[11px] font-semibold text-studio-ink">
+                      Importer votre affiche modèle
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-studio-border bg-white p-3">
+                    <span className="text-[10px] font-bold text-studio-primary">
+                      ÉTAPE 2
+                    </span>
+                    <p className="mt-0.5 text-[11px] font-semibold text-studio-ink">
+                      Écrire votre annonce
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-studio-border bg-white p-3">
+                    <span className="text-[10px] font-bold text-studio-accent">
+                      ÉTAPE 3
+                    </span>
+                    <p className="mt-0.5 text-[11px] font-semibold text-studio-ink">
+                      Exporter PNG HD & Motion MP4
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ) : !generation ? (
+              /* DA SÉLECTIONNÉE, EN ATTENTE DE LA 1ÈRE GÉNÉRATION */
+              <div className="grid grid-cols-1 items-center gap-6 py-4 md:grid-cols-2">
                 <div className="flex flex-col items-center">
                   <div className="mb-2 flex w-full items-center justify-between">
                     <span className="inline-flex items-center gap-1.5 text-xs font-bold text-studio-muted">
                       <Layers className="h-3.5 w-3.5" />
                       Affiche Modèle d’origine
                     </span>
-                    <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-                      Référence
+                    <span className="rounded-md bg-studio-primarySoft px-2 py-0.5 text-[10px] font-bold text-studio-primary">
+                      DA Verrouillée
                     </span>
                   </div>
-
                   <div
-                    className="w-full overflow-hidden rounded-[14px] border border-studio-border bg-slate-100 shadow-sm"
+                    className="w-full overflow-hidden rounded-[14px] border border-studio-border bg-stone-100 shadow-sm"
                     style={{
-                      maxWidth: isSquare ? '340px' : '290px',
+                      maxWidth: isSquare ? '320px' : '270px',
                       aspectRatio: isSquare ? '1 / 1' : '9 / 16',
                     }}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={selectedDA.referencePosterUrl}
-                      alt={`Modèle ${selectedDA.companyName}`}
+                      alt={selectedDA.companyName}
                       className="h-full w-full object-cover"
                     />
                   </div>
                 </div>
 
-                {/* Droite : Nouvelle Affiche Générée */}
-                <div className="flex flex-col items-center">
-                  <div className="mb-2 flex w-full items-center justify-between">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-studio-ink">
-                      <Sparkles className="h-3.5 w-3.5 text-studio-primary" />
-                      Nouvelle Affiche Générée
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-studio-success ring-1 ring-emerald-200">
-                      <CheckCircle2 className="h-3 w-3" />
-                      DA respectée
-                    </span>
+                <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-studio-border bg-studio-bg/60 p-6 text-center">
+                  <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-studio-primary to-studio-accent text-white shadow-sm">
+                    <Wand2 className="h-5 w-5" />
                   </div>
-
-                  <div
-                    className="w-full"
-                    style={{ maxWidth: isSquare ? '340px' : '290px' }}
-                  >
-                    <PosterRenderer
-                      ref={posterRef}
-                      daProfile={selectedDA}
-                      copy={generation.copy}
-                      visualUrl={generation.visualUrl}
-                      productCutoutUrl={generation.productCutoutUrl}
-                      format={format}
-                      showLockedZones={showLockedZones}
-                      editable
-                      onCopyChange={handleCopyChange}
-                    />
-                  </div>
-
-                  <p className="mt-2.5 text-center text-[11px] text-studio-muted">
-                    Astuce : cliquez directement sur n’importe quel texte de
-                    l’affiche pour l’éditer en direct.
+                  <h3 className="text-sm font-bold text-studio-ink">
+                    DA « {selectedDA.companyName} » prête
+                  </h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-studio-muted">
+                    Décrivez votre nouvelle offre à l’étape 2 puis cliquez sur{' '}
+                    <strong>Générer l’affiche dans cette DA</strong> pour créer
+                    votre visuel HD.
                   </p>
                 </div>
               </div>
             ) : (
-              /* VUE 2 : VERSION ANIMÉE (MOTION STORY REMOTION 30 FPS) */
-              <div className="py-2">
-                {/* Poster caché pour permettre l'export rapide même depuis l'onglet Motion */}
-                <div className="pointer-events-none fixed -left-[9999px] top-0 w-[360px] opacity-0">
-                  <PosterRenderer
-                    ref={posterRef}
-                    daProfile={selectedDA}
-                    copy={generation.copy}
-                    visualUrl={generation.visualUrl}
-                    productCutoutUrl={generation.productCutoutUrl}
-                    format={format}
-                    showLockedZones={false}
-                    editable={false}
-                  />
+              /* RÉSULTAT GÉNÉRÉ : COMPARATEUR CÔTE-À-CÔTE OU MOTION STORY */
+              <>
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-studio-bg px-3.5 py-2">
+                  <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-studio-ink">
+                    <input
+                      type="checkbox"
+                      checked={showLockedZones}
+                      onChange={(e) => setShowLockedZones(e.target.checked)}
+                      className="h-4 w-4 rounded border-stone-300 text-studio-primary focus:ring-studio-primary"
+                    />
+                    <Eye className="h-3.5 w-3.5 text-studio-primary" />
+                    Afficher les zones verrouillées de la DA
+                  </label>
+
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-studio-success ring-1 ring-emerald-200">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    DA respectée à 100%
+                  </span>
                 </div>
 
-                <MotionPlayerPanel
-                  daProfile={selectedDA}
-                  copy={generation.copy}
-                  visualUrl={generation.visualUrl}
-                  productCutoutUrl={generation.productCutoutUrl}
-                  motionBgVideoUrl={generation.motionBgVideoUrl}
-                  motionPlan={generation.motionPlan}
-                  format={format}
-                  onMotionBgGenerated={(videoUrl, msg) => {
-                    setGeneration((prev) => ({
-                      ...prev,
-                      motionBgVideoUrl: videoUrl,
-                    }));
-                    if (msg) showToast(msg);
-                  }}
-                  onExportMotion={handleExportMotion}
-                  isExportingMotion={isExportingMotion}
-                />
-              </div>
+                {activeTab === 'static' ? (
+                  <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-2">
+                    <div className="flex flex-col items-center">
+                      <div className="mb-2 flex w-full items-center justify-between">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-studio-muted">
+                          <Layers className="h-3.5 w-3.5" />
+                          Affiche Modèle d’origine
+                        </span>
+                        <span className="rounded-md bg-stone-100 px-2 py-0.5 text-[10px] font-semibold text-stone-600">
+                          Référence
+                        </span>
+                      </div>
+
+                      <div
+                        className="w-full overflow-hidden rounded-[14px] border border-studio-border bg-stone-100 shadow-sm"
+                        style={{
+                          maxWidth: isSquare ? '340px' : '290px',
+                          aspectRatio: isSquare ? '1 / 1' : '9 / 16',
+                        }}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={selectedDA.referencePosterUrl}
+                          alt={`Modèle ${selectedDA.companyName}`}
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col items-center">
+                      <div className="mb-2 flex w-full items-center justify-between">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-studio-ink">
+                          <Sparkles className="h-3.5 w-3.5 text-studio-primary" />
+                          Nouvelle Affiche Générée
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-studio-success ring-1 ring-emerald-200">
+                          <CheckCircle2 className="h-3 w-3" />
+                          DA respectée
+                        </span>
+                      </div>
+
+                      <div
+                        className="w-full"
+                        style={{ maxWidth: isSquare ? '340px' : '290px' }}
+                      >
+                        <PosterRenderer
+                          ref={posterRef}
+                          daProfile={selectedDA}
+                          copy={generation.copy}
+                          visualUrl={generation.visualUrl}
+                          productCutoutUrl={generation.productCutoutUrl}
+                          format={format}
+                          showLockedZones={showLockedZones}
+                          editable
+                          onCopyChange={handleCopyChange}
+                        />
+                      </div>
+
+                      <p className="mt-2.5 text-center text-[11px] text-studio-muted">
+                        Cliquez directement sur un texte de l’affiche pour
+                        l’éditer en direct.
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="py-2">
+                    <div className="pointer-events-none fixed -left-[9999px] top-0 w-[360px] opacity-0">
+                      <PosterRenderer
+                        ref={posterRef}
+                        daProfile={selectedDA}
+                        copy={generation.copy}
+                        visualUrl={generation.visualUrl}
+                        productCutoutUrl={generation.productCutoutUrl}
+                        format={format}
+                        showLockedZones={false}
+                        editable={false}
+                      />
+                    </div>
+
+                    <MotionPlayerPanel
+                      daProfile={selectedDA}
+                      copy={generation.copy}
+                      visualUrl={generation.visualUrl}
+                      productCutoutUrl={generation.productCutoutUrl}
+                      motionBgVideoUrl={generation.motionBgVideoUrl}
+                      motionPlan={generation.motionPlan}
+                      format={format}
+                      onMotionBgGenerated={(videoUrl, msg) => {
+                        setGeneration((prev) =>
+                          prev ? { ...prev, motionBgVideoUrl: videoUrl } : null
+                        );
+                        if (msg) showToast(msg);
+                      }}
+                      onExportMotion={handleExportMotion}
+                      isExportingMotion={isExportingMotion}
+                    />
+                  </div>
+                )}
+              </>
             )}
           </div>
         </section>
@@ -601,7 +710,7 @@ export function BrandDAStudio() {
         <div className="lg:col-span-3">
           <RightCustomizePanel
             daProfile={selectedDA}
-            copy={generation.copy}
+            copy={generation?.copy ?? null}
             onCopyChange={handleCopyChange}
             onLogoReplace={handleLogoReplace}
           />

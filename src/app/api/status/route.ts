@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import type { IntegrationStatus } from '@/types/brand-da';
 
+export const dynamic = 'force-dynamic';
+
 /**
  * GET /api/status
- * Indique au front-end quelles API externes sont configurées afin d'afficher
- * le bandeau discret du Mode Démo si nécessaire.
+ * Vérifie l'état opérationnel des intégrations API (Gemini, Fal.ai, Supabase).
  */
 export async function GET() {
   const gemini = Boolean(process.env.GEMINI_API_KEY?.trim());
@@ -18,7 +19,7 @@ export async function GET() {
     gemini,
     fal,
     supabase,
-    demoMode: !gemini || !fal || !supabase,
+    demoMode: false,
   };
 
   return NextResponse.json(status);

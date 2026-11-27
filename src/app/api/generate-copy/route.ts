@@ -1,42 +1,43 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenAI } from '@google/genai';
 import { buildGeneratePosterPrompt } from '@/lib/gemini/prompts';
-import { generateDemoCopyFromPrompt } from '@/lib/demo-presets';
 import type { CompanyDAProfile, PosterFormat } from '@/types/brand-da';
 
 export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 
 /**
  * POST /api/generate-copy
- * Rôle 2 Gemini : Reçoit le profil DA verrouillé + le prompt utilisateur
- * et génère les textes calibrés + le prompt visuel anglais sans texte + le plan Motion.
+ * Appelle Google Gemini 2.5 Flash avec le profil DA verrouillé + prompt utilisateur
+ * pour générer les textes calibrés, le prompt visuel anglais sans texte et le plan Motion.
  */
 export async function POST(request: NextRequest) {
   try {
+    const geminiKey = process.env.GEMINI_API_KEY?.trim();
+    if (!geminiKey) {
+      return NextResponse.json(
+        { error: 'Clé GEMINI_API_KEY manquante sur le serveur.' },
+        { status: 500 }
+      );
+    }
+
     const body = await request.json();
     const daProfile = body.daProfile as CompanyDAProfile | undefined;
     const prompt = String(body.prompt || '').trim();
     const format: PosterFormat = body.format === '1:1' ? '1:1' : '9:16';
     const hasProductPhoto = Boolean(body.hasProductPhoto);
 
-    if (!daProfile) {
+    if (!daProfile || !prompt) {
       return NextResponse.json(
-        { error: 'Profil DA manquant.' },
+        { error: 'Profil DA et prompt requis.' },
         { status: 400 }
       );
-    }
-
-    const geminiKey = process.env.GEMINI_API_KEY?.trim();
-
-    if (!geminiKey) {
-      const demoResult = generateDemoCopyFromPrompt(daProfile, prompt);
-      return NextResponse.json({ ...demoResult, demoMode: true });
     }
 
     const ai = new GoogleGenAI({ apiKey: geminiKey });
     const fullPrompt = buildGeneratePosterPrompt(
       daProfile,
-      prompt || daProfile.examplePrompts[0] || 'Nouvelle offre',
+      prompt,
       format,
       hasProductPhoto
     );
@@ -66,7 +67,6 @@ export async function POST(request: NextRequest) {
         badgePulse: true,
         ambientMotionPrompt: 'Subtle ambient lighting motion',
       },
-      demoMode: false,
     });
   } catch (error) {
     console.error('[generate-copy] Erreur:', error);

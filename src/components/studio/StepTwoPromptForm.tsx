@@ -5,7 +5,7 @@ import { ImagePlus, Loader2, Sparkles, Wand2, X } from 'lucide-react';
 import type { CompanyDAProfile } from '@/types/brand-da';
 
 interface StepTwoPromptFormProps {
-  selectedDA: CompanyDAProfile;
+  selectedDA: CompanyDAProfile | null;
   prompt: string;
   onPromptChange: (value: string) => void;
   productImagePreview: string | null;
@@ -16,7 +16,7 @@ interface StepTwoPromptFormProps {
 
 /**
  * ÉTAPE 2 : Écrire ce que l'on souhaite annoncer + photo produit optionnelle
- * (détourage auto via Fal.ai BiRefNet) + lancement de la génération.
+ * (détourage auto via Fal.ai BiRefNet) + lancement de la génération réelle.
  */
 export function StepTwoPromptForm({
   selectedDA,
@@ -42,8 +42,14 @@ export function StepTwoPromptForm({
     e.target.value = '';
   };
 
+  const disabled = !selectedDA || isGenerating;
+
   return (
-    <section className="rounded-2xl border border-studio-border bg-white p-4 shadow-card">
+    <section
+      className={`rounded-2xl border border-studio-border bg-white p-4 shadow-card transition ${
+        !selectedDA ? 'opacity-70' : ''
+      }`}
+    >
       <div className="mb-3 flex items-center gap-2">
         <span className="flex h-6 w-6 items-center justify-center rounded-full bg-studio-primarySoft text-xs font-bold text-studio-primary ring-1 ring-orange-200">
           2
@@ -56,31 +62,38 @@ export function StepTwoPromptForm({
       <textarea
         rows={4}
         value={prompt}
+        disabled={!selectedDA}
         onChange={(e) => onPromptChange(e.target.value)}
-        placeholder={`Ex : ${selectedDA.examplePrompts[0] || 'Nouvelle offre promotionnelle cette semaine...'}`}
-        className="w-full resize-none rounded-xl border border-studio-border bg-studio-bg/60 p-3 text-xs leading-relaxed text-studio-ink placeholder:text-stone-400 focus:border-studio-primary focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-100"
+        placeholder={
+          selectedDA
+            ? `Décrivez votre offre, événement ou lancement pour ${selectedDA.companyName}...`
+            : 'Importez d’abord une affiche modèle à l’étape 1...'
+        }
+        className="w-full resize-none rounded-xl border border-studio-border bg-studio-bg/60 p-3 text-xs leading-relaxed text-studio-ink placeholder:text-stone-400 focus:border-studio-primary focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-100 disabled:cursor-not-allowed"
       />
 
-      {/* Boutons d'exemples rapides */}
-      <div className="mt-2.5">
-        <p className="mb-1.5 text-[11px] font-semibold text-studio-muted">
-          Exemples rapides pour {selectedDA.companyName} :
-        </p>
-        <div className="flex flex-col gap-1.5">
-          {selectedDA.examplePrompts.slice(0, 3).map((example, idx) => (
-            <button
-              key={idx}
-              type="button"
-              onClick={() => onPromptChange(example)}
-              className="truncate rounded-lg border border-studio-border bg-studio-bg/60 px-2.5 py-1.5 text-left text-[11px] text-stone-700 transition hover:border-studio-primary/60 hover:bg-studio-primarySoft/70 hover:text-studio-accent"
-              title={example}
-            >
-              <Sparkles className="mr-1.5 inline h-3 w-3 text-studio-primary" />
-              {example}
-            </button>
-          ))}
+      {/* Suggestions extraites de la DA */}
+      {selectedDA && selectedDA.examplePrompts.length > 0 && (
+        <div className="mt-2.5">
+          <p className="mb-1.5 text-[11px] font-semibold text-studio-muted">
+            Idées rapides pour {selectedDA.companyName} :
+          </p>
+          <div className="flex flex-col gap-1.5">
+            {selectedDA.examplePrompts.slice(0, 3).map((example, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => onPromptChange(example)}
+                className="truncate rounded-lg border border-studio-border bg-studio-bg/60 px-2.5 py-1.5 text-left text-[11px] text-stone-700 transition hover:border-studio-primary/60 hover:bg-studio-primarySoft/70 hover:text-studio-accent"
+                title={example}
+              >
+                <Sparkles className="mr-1.5 inline h-3 w-3 text-studio-primary" />
+                {example}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Upload photo produit brute (détourage auto BiRefNet) */}
       <div className="mt-3">
@@ -122,8 +135,9 @@ export function StepTwoPromptForm({
         ) : (
           <button
             type="button"
+            disabled={!selectedDA}
             onClick={() => productInputRef.current?.click()}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-studio-border bg-white px-3 py-2 text-xs font-semibold text-studio-ink transition hover:border-studio-primary hover:bg-studio-primarySoft/60 hover:text-studio-accent"
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-studio-border bg-white px-3 py-2 text-xs font-semibold text-studio-ink transition hover:border-studio-primary hover:bg-studio-primarySoft/60 hover:text-studio-accent disabled:cursor-not-allowed disabled:opacity-50"
           >
             <ImagePlus className="h-4 w-4 text-studio-primary" />
             Ajouter une photo produit (détourage auto)
@@ -135,13 +149,13 @@ export function StepTwoPromptForm({
       <button
         type="button"
         onClick={onGenerate}
-        disabled={isGenerating}
-        className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-studio-primary to-studio-accent px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:brightness-105 disabled:opacity-60"
+        disabled={disabled || !prompt.trim()}
+        className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-studio-primary to-studio-accent px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {isGenerating ? (
           <>
             <Loader2 className="h-4 w-4 animate-spin" />
-            Création fidèle à la DA...
+            Génération Gemini + FLUX en cours...
           </>
         ) : (
           <>

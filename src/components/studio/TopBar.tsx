@@ -4,65 +4,41 @@ import React from 'react';
 import {
   Download,
   Film,
-  Info,
   Loader2,
   RectangleVertical,
   Sparkles,
   Square,
 } from 'lucide-react';
-import type { IntegrationStatus, PosterFormat } from '@/types/brand-da';
+import type { PosterFormat } from '@/types/brand-da';
 
 interface TopBarProps {
   format: PosterFormat;
   onFormatChange: (format: PosterFormat) => void;
   credits: number;
   activeTab: 'static' | 'motion';
+  canExport: boolean;
   onExportPng: () => void;
   onExportMotion: () => void;
   isExportingPng: boolean;
   isExportingMotion: boolean;
-  integrationStatus: IntegrationStatus | null;
 }
 
 /**
- * Barre supérieure lumineuse BrandDA Studio :
- * - Bandeau discret Mode Démo si les clés API ne sont pas configurées
- * - Logo BrandDA Studio
- * - Sélecteur de format (Story 9:16 / Post 1:1)
- * - Compteur de crédits + Bouton d'export HD
+ * Barre supérieure CREA Studio (version définitive — sans bandeau démo).
  */
 export function TopBar({
   format,
   onFormatChange,
   credits,
   activeTab,
+  canExport,
   onExportPng,
   onExportMotion,
   isExportingPng,
   isExportingMotion,
-  integrationStatus,
 }: TopBarProps) {
-  const showDemoBanner = integrationStatus?.demoMode ?? true;
-
   return (
     <header className="sticky top-0 z-30 border-b border-studio-border bg-white/95 backdrop-blur">
-      {/* Bandeau discret Mode Démo */}
-      {showDemoBanner && (
-        <div className="border-b border-orange-200/80 bg-studio-primarySoft px-4 py-1.5 text-center text-xs font-medium text-[#8A3B12]">
-          <span className="inline-flex items-center gap-1.5">
-            <Info className="h-3.5 w-3.5 shrink-0 text-studio-primary" />
-            <span>
-              <strong>Mode Démo actif</strong> — Ajoutez vos clés API dans{' '}
-              <code className="rounded bg-orange-100 px-1.5 py-0.5 font-mono text-[11px] text-studio-accent">
-                .env.local
-              </code>{' '}
-              pour connecter Gemini, Fal.ai et Supabase.
-            </span>
-          </span>
-        </div>
-      )}
-
-      {/* Barre principale */}
       <div className="mx-auto flex max-w-[1640px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
         {/* Identité produit : Logo officiel CREA Studio */}
         <div className="flex items-center gap-3">
@@ -124,8 +100,8 @@ export function TopBar({
             <button
               type="button"
               onClick={onExportPng}
-              disabled={isExportingPng}
-              className="inline-flex items-center gap-2 rounded-xl bg-studio-accent px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-studio-accentHover disabled:opacity-60"
+              disabled={!canExport || isExportingPng}
+              className="inline-flex items-center gap-2 rounded-xl bg-studio-accent px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-studio-accentHover disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isExportingPng ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -138,8 +114,8 @@ export function TopBar({
             <button
               type="button"
               onClick={onExportMotion}
-              disabled={isExportingMotion}
-              className="inline-flex items-center gap-2 rounded-xl bg-studio-accent px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-studio-accentHover disabled:opacity-60"
+              disabled={!canExport || isExportingMotion}
+              className="inline-flex items-center gap-2 rounded-xl bg-studio-accent px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-studio-accentHover disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isExportingMotion ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

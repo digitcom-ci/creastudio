@@ -2,16 +2,25 @@ import { NextRequest, NextResponse } from 'next/server';
 import { fal } from '@fal-ai/client';
 
 export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 
 /**
  * POST /api/animate-bg
  * Appelle fal-ai/wan-i2v pour générer une boucle vidéo subtile de l'arrière-plan
- * (mode Motion Cinéma) sans jamais altérer les textes qui sont rendus par Remotion.
+ * sans altérer les textes qui sont animés séparément par Remotion.
  */
 export async function POST(request: NextRequest) {
   try {
+    const falKey = process.env.FAL_KEY?.trim();
+    if (!falKey) {
+      return NextResponse.json(
+        { error: 'Clé FAL_KEY manquante sur le serveur.' },
+        { status: 500 }
+      );
+    }
+
     const body = await request.json();
-    const imageUrl = String(body.imageUrl || '');
+    const imageUrl = String(body.imageUrl || '').trim();
     const motionPrompt = String(
       body.motionPrompt ||
         'Subtle cinematic studio light shimmer, slow atmospheric depth motion, locked camera, no distortion'
@@ -23,19 +32,6 @@ export async function POST(request: NextRequest) {
         { error: 'URL de l’image source manquante.' },
         { status: 400 }
       );
-    }
-
-    const falKey = process.env.FAL_KEY?.trim();
-
-    // En Mode Démo (ou si l'image source est un SVG local), on active l'animation
-    // caméra fluide Remotion sans bloquer l'utilisateur.
-    if (!falKey || imageUrl.startsWith('data:image/svg+xml')) {
-      return NextResponse.json({
-        videoUrl: null,
-        demoMode: true,
-        message:
-          'Animation Motion Cinéma simulée via le moteur caméra Remotion 30 FPS (ajoutez FAL_KEY pour l’animation vidéo IA Wan I2V).',
-      });
     }
 
     fal.config({ credentials: falKey });
@@ -51,19 +47,22 @@ export async function POST(request: NextRequest) {
     });
 
     const data = result.data as { video?: { url?: string } };
+    if (!data?.video?.url) {
+      return NextResponse.json(
+        { error: 'Fal.ai Wan I2V n’a renvoyé aucune vidéo.' },
+        { status: 502 }
+      );
+    }
 
     return NextResponse.json({
-      videoUrl: data?.video?.url || null,
-      demoMode: false,
-      message: 'Arrière-plan animé par Wan I2V intégré dans la composition Remotion.',
+      videoUrl: data.video.url,
+      message: 'Arrière-plan animé par Wan I2V intégré dans la Story Motion.',
     });
   } catch (error) {
     console.error('[animate-bg] Erreur:', error);
-    return NextResponse.json({
-      videoUrl: null,
-      demoMode: true,
-      message:
-        'Animation IA temporairement indisponible — bascule sur le moteur caméra Remotion 30 FPS.',
-    });
+    return NextResponse.json(
+      { error: 'Erreur lors de l’animation vidéo IA (Wan I2V).' },
+      { status: 500 }
+    );
   }
 }

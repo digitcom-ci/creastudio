@@ -2,19 +2,28 @@ import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenAI } from '@google/genai';
 import { EXTRACT_DA_SYSTEM_PROMPT } from '@/lib/gemini/prompts';
 import { createSupabaseAdminClient } from '@/lib/supabase/server';
-import { DEMO_COMPANY_DAS } from '@/lib/demo-presets';
 import type { CompanyDAProfile } from '@/types/brand-da';
 
 export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 
 /**
  * POST /api/extract-da
- * Reçoit une affiche modèle (FormData avec fichier `file` ou JSON base64),
- * l'upload vers Supabase Storage (si configuré), appelle Gemini 2.5 Flash Vision
- * pour extraire le profil JSON strict `CompanyDAProfile`, et sauvegarde dans `companies_da`.
+ * Version production opérationnelle :
+ * 1. Upload l'affiche modèle vers Supabase Storage (`reference-posters`)
+ * 2. Analyse l'image via Google Gemini 2.5 Flash Vision (JSON strict)
+ * 3. Sauvegarde la DA verrouillée dans Supabase (`companies_da`)
  */
 export async function POST(request: NextRequest) {
   try {
+    const geminiKey = process.env.GEMINI_API_KEY?.trim();
+    if (!geminiKey) {
+      return NextResponse.json(
+        { error: 'Clé GEMINI_API_KEY manquante sur le serveur.' },
+        { status: 500 }
+      );
+    }
+
     let imageBuffer: Buffer | null = null;
     let mimeType = 'image/png';
     let fileName = 'affiche-modele.png';
@@ -63,7 +72,7 @@ export async function POST(request: NextRequest) {
     const base64Image = imageBuffer.toString('base64');
     let referencePosterUrl = `data:${mimeType};base64,${base64Image}`;
 
-    // 1. Upload vers Supabase Storage (`reference-posters`) si configuré
+    // 1. Upload vers Supabase Storage (`reference-posters`)
     const supabaseAdmin = createSupabaseAdminClient();
     if (supabaseAdmin) {
       const ext = mimeType.split('/')[1]?.replace('jpeg', 'jpg') || 'png';
@@ -86,152 +95,157 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const geminiKey = process.env.GEMINI_API_KEY?.trim();
-    let extractedProfile: CompanyDAProfile;
-    let demoMode = false;
-
     // 2. Appel Google Gemini 2.5 Flash Vision (JSON strict)
-    if (geminiKey) {
-      const ai = new GoogleGenAI({ apiKey: geminiKey });
+    const ai = new GoogleGenAI({ apiKey: geminiKey });
 
-      const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              {
-                text: `${EXTRACT_DA_SYSTEM_PROMPT}\n\n${
-                  customCompanyName
-                    ? `Nom de l'entreprise indiqué par l'utilisateur : "${customCompanyName}".`
-                    : ''
-                } ${
-                  customSector ? `Secteur indiqué : "${customSector}".` : ''
-                }`,
+    const response = await ai.models.generateContent({
+      model: 'gemini-2.5-flash',
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            {
+              text: `${EXTRACT_DA_SYSTEM_PROMPT}\n\n${
+                customCompanyName
+                  ? `Nom de l'entreprise indiqué par l'utilisateur : "${customCompanyName}".`
+                  : ''
+              } ${customSector ? `Secteur indiqué : "${customSector}".` : ''}`,
+            },
+            {
+              inlineData: {
+                mimeType,
+                data: base64Image,
               },
+            },
+          ],
+        },
+      ],
+      config: {
+        responseMimeType: 'application/json',
+        temperature: 0.2,
+      },
+    });
+
+    const rawText = response.text || '{}';
+    const parsed = JSON.parse(rawText);
+
+    const extractedProfile: CompanyDAProfile = {
+      id: `da-${Date.now()}`,
+      companyName:
+        customCompanyName || parsed.companyName || formatNameFromFile(fileName),
+      sector: customSector || parsed.sector || 'Entreprise',
+      description:
+        parsed.description ||
+        'Direction Artistique extraite automatiquement depuis votre affiche modèle.',
+      referencePosterUrl,
+      logoUrl: '',
+      palette: parsed.palette || {
+        primary: '#1E1916',
+        secondary: '#3A322D',
+        accent: '#EB7D3C',
+        background: '#1E1916',
+        surface: '#FFFFFF',
+        textPrimary: '#FFFFFF',
+        textSecondary: '#E5DDD5',
+        badgeBg: '#EB7D3C',
+        badgeText: '#FFFFFF',
+      },
+      typography: parsed.typography || {
+        headingFont: 'display',
+        bodyFont: 'sans',
+        headingWeight: 800,
+        headingTransform: 'none',
+        letterSpacing: '-0.01em',
+        textAlign: 'left',
+      },
+      layoutZones: parsed.layoutZones || {
+        logo: { x: 8, y: 4, w: 42, h: 7 },
+        heroVisual: { x: 0, y: 0, w: 100, h: 100 },
+        badge: { x: 8, y: 13, w: 44, h: 4.5 },
+        offerPill: { x: 70, y: 11, w: 22, h: 12 },
+        headline: { x: 8, y: 56, w: 84, h: 15 },
+        subheadline: { x: 8, y: 72, w: 82, h: 8 },
+        cta: { x: 8, y: 82, w: 54, h: 6 },
+        footer: { x: 8, y: 92, w: 84, h: 4.5 },
+      },
+      signatureElements:
+        Array.isArray(parsed.signatureElements) && parsed.signatureElements.length > 0
+          ? parsed.signatureElements
+          : [
               {
-                inlineData: {
-                  mimeType,
-                  data: base64Image,
-                },
+                id: 'sig-grad-1',
+                type: 'gradient_overlay',
+                label: 'Voile lisibilité bas',
+                color: parsed.palette?.background || '#1E1916',
+                opacity: 0.9,
+                box: { x: 0, y: 45, w: 100, h: 55 },
+                zIndex: 2,
               },
             ],
-          },
-        ],
-        config: {
-          responseMimeType: 'application/json',
-          temperature: 0.2,
-        },
-      });
+      photographyStyle: parsed.photographyStyle || {
+        lighting: 'Clean commercial studio lighting',
+        mood: 'Modern professional brand aesthetic',
+        colorGrading: 'Faithful to brand HEX palette',
+        composition: 'Hero visual in upper area with clean negative space below for text',
+        negativePrompt: 'text, letters, typography, watermark, logo',
+      },
+      lockedRules:
+        Array.isArray(parsed.lockedRules) && parsed.lockedRules.length > 0
+          ? parsed.lockedRules
+          : [
+              'Palette chromatique HEX verrouillée depuis le modèle',
+              'Zones typographiques et logo figés',
+              'Visuel généré sans texte parasite',
+            ],
+      examplePrompts:
+        Array.isArray(parsed.examplePrompts) && parsed.examplePrompts.length > 0
+          ? parsed.examplePrompts
+          : [
+              'Lancement de notre nouvelle offre phare cette semaine',
+              'Promotion spéciale -20% valable jusqu’à dimanche',
+              'Nouveau produit disponible dès maintenant',
+            ],
+      defaultCopy: parsed.defaultCopy || {
+        badge: 'NOUVEAUTÉ',
+        headline: 'Votre nouvelle annonce',
+        subheadline: 'Déclinée dans le respect strict de votre Direction Artistique.',
+        offerText: '',
+        ctaText: 'Découvrir',
+        footerText: `${(customCompanyName || parsed.companyName || 'VOTRE MARQUE').toUpperCase()}`,
+      },
+      createdAt: new Date().toISOString(),
+    };
 
-      const rawText = response.text || '{}';
-      const parsed = JSON.parse(rawText);
-
-      extractedProfile = {
-        id: `da-${Date.now()}`,
-        companyName:
-          customCompanyName || parsed.companyName || formatNameFromFile(fileName),
-        sector: customSector || parsed.sector || 'Entreprise',
-        description:
-          parsed.description ||
-          'Direction Artistique extraite automatiquement depuis votre affiche modèle.',
-        referencePosterUrl,
-        logoUrl: DEMO_COMPANY_DAS[2].logoUrl,
-        palette: parsed.palette || DEMO_COMPANY_DAS[2].palette,
-        typography: parsed.typography || DEMO_COMPANY_DAS[2].typography,
-        layoutZones: parsed.layoutZones || DEMO_COMPANY_DAS[2].layoutZones,
-        signatureElements:
-          Array.isArray(parsed.signatureElements) && parsed.signatureElements.length > 0
-            ? parsed.signatureElements
-            : DEMO_COMPANY_DAS[2].signatureElements,
-        photographyStyle:
-          parsed.photographyStyle || DEMO_COMPANY_DAS[2].photographyStyle,
-        lockedRules:
-          Array.isArray(parsed.lockedRules) && parsed.lockedRules.length > 0
-            ? parsed.lockedRules
-            : [
-                'Palette chromatique HEX verrouillée depuis le modèle',
-                'Zones typographiques et logo figés',
-                'Style visuel cohérent sans texte parasite',
-              ],
-        examplePrompts:
-          Array.isArray(parsed.examplePrompts) && parsed.examplePrompts.length > 0
-            ? parsed.examplePrompts
-            : DEMO_COMPANY_DAS[2].examplePrompts,
-        defaultCopy: parsed.defaultCopy || DEMO_COMPANY_DAS[2].defaultCopy,
-        createdAt: new Date().toISOString(),
-      };
-    } else {
-      // Fallback intelligent Mode Démo (sans erreur 500)
-      demoMode = true;
-      const inferredName = customCompanyName || formatNameFromFile(fileName);
-      const baseTemplate = DEMO_COMPANY_DAS[2];
-
-      extractedProfile = {
-        ...baseTemplate,
-        id: `da-custom-${Date.now()}`,
-        companyName: inferredName,
-        sector: customSector || 'Marque importée (Démo)',
-        description: `DA extraite localement depuis "${fileName}" — zones, contrastes et hiérarchie verrouillés.`,
-        referencePosterUrl,
-        palette: {
-          primary: '#1E293B',
-          secondary: '#334155',
-          accent: '#2563EB',
-          background: '#0F172A',
-          surface: '#FFFFFF',
-          textPrimary: '#FFFFFF',
-          textSecondary: '#E2E8F0',
-          badgeBg: '#2563EB',
-          badgeText: '#FFFFFF',
-        },
-        lockedRules: [
-          `Grille et marges verrouillées d'après ${fileName}`,
-          'Contraste garanti par voile dégradé automatique',
-          'Logo et badge promo fixés en tête d’affiche',
-        ],
-        defaultCopy: {
-          badge: 'CAMPAGNE OFFICIELLE',
-          headline: `Nouvelle offre ${inferredName}`,
-          subheadline:
-            'Déclinée automatiquement dans le respect strict de votre charte graphique.',
-          offerText: '-20%',
-          ctaText: 'En savoir plus',
-          footerText: `${inferredName.toUpperCase()} • DIRECTION ARTISTIQUE VERROUILLÉE`,
-        },
-        createdAt: new Date().toISOString(),
-      };
-    }
-
-    // 3. Sauvegarde dans Supabase `companies_da` si configuré
+    // 3. Persistance dans Supabase (`companies_da`)
     if (supabaseAdmin) {
-      const { data: inserted } = await supabaseAdmin
+      const { data: inserted, error: insertError } = await supabaseAdmin
         .from('companies_da')
         .insert({
           company_name: extractedProfile.companyName,
           sector: extractedProfile.sector,
           da_profile: extractedProfile,
           reference_poster_url: extractedProfile.referencePosterUrl,
-          logo_url: extractedProfile.logoUrl,
+          logo_url: extractedProfile.logoUrl || null,
         })
         .select('id')
         .single();
 
-      if (inserted?.id) {
+      if (insertError) {
+        console.warn('[extract-da] Insertion Supabase:', insertError.message);
+      } else if (inserted?.id) {
         extractedProfile.id = inserted.id;
       }
     }
 
     return NextResponse.json({
       profile: extractedProfile,
-      demoMode,
     });
   } catch (error) {
     console.error('[extract-da] Erreur:', error);
     return NextResponse.json(
       {
         error:
-          'Impossible d’extraire la Direction Artistique. Vérifiez le format de l’image.',
+          'Erreur lors de l’analyse Vision de l’affiche. Vérifiez votre image (PNG/JPG) et votre clé GEMINI_API_KEY.',
       },
       { status: 500 }
     );

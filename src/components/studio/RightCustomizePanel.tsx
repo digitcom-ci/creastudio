@@ -5,8 +5,8 @@ import { Check, Copy, Lock, Palette, Type, Upload } from 'lucide-react';
 import type { CompanyDAProfile, PosterCopyContent } from '@/types/brand-da';
 
 interface RightCustomizePanelProps {
-  daProfile: CompanyDAProfile;
-  copy: PosterCopyContent;
+  daProfile: CompanyDAProfile | null;
+  copy: PosterCopyContent | null;
   onCopyChange: (field: keyof PosterCopyContent, value: string) => void;
   onLogoReplace: (logoDataUrl: string) => void;
 }
@@ -43,6 +43,24 @@ export function RightCustomizePanel({
     e.target.value = '';
   };
 
+  if (!daProfile) {
+    return (
+      <aside className="rounded-2xl border border-studio-border bg-white p-5 text-center shadow-card">
+        <div className="mx-auto mb-2.5 flex h-10 w-10 items-center justify-center rounded-xl bg-studio-primarySoft text-studio-primary">
+          <Palette className="h-5 w-5" />
+        </div>
+        <h2 className="text-sm font-bold text-studio-ink">
+          Personnalisation & Charte
+        </h2>
+        <p className="mt-1.5 text-xs leading-relaxed text-studio-muted">
+          Dès que vous importez une affiche modèle à l’étape 1, sa palette HEX
+          verrouillée, son logo et l’éditeur de textes en direct apparaîtront
+          ici.
+        </p>
+      </aside>
+    );
+  }
+
   const paletteEntries = [
     { label: 'Primaire', hex: daProfile.palette.primary },
     { label: 'Accent', hex: daProfile.palette.accent },
@@ -62,82 +80,89 @@ export function RightCustomizePanel({
           </h2>
         </div>
 
-        <div className="space-y-3">
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold text-studio-muted">
-              Badge supérieur
-            </label>
-            <input
-              type="text"
-              value={copy.badge}
-              onChange={(e) => onCopyChange('badge', e.target.value)}
-              className="w-full rounded-lg border border-studio-border bg-studio-bg/50 px-2.5 py-1.5 text-xs text-studio-ink focus:border-studio-primary focus:bg-white focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold text-studio-muted">
-              Titre principal
-            </label>
-            <textarea
-              rows={2}
-              value={copy.headline}
-              onChange={(e) => onCopyChange('headline', e.target.value)}
-              className="w-full resize-none rounded-lg border border-studio-border bg-studio-bg/50 px-2.5 py-1.5 text-xs font-semibold text-studio-ink focus:border-studio-primary focus:bg-white focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold text-studio-muted">
-              Sous-titre
-            </label>
-            <textarea
-              rows={2}
-              value={copy.subheadline}
-              onChange={(e) => onCopyChange('subheadline', e.target.value)}
-              className="w-full resize-none rounded-lg border border-studio-border bg-studio-bg/50 px-2.5 py-1.5 text-xs text-studio-ink focus:border-studio-primary focus:bg-white focus:outline-none"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-2.5">
+        {!copy ? (
+          <p className="rounded-xl bg-studio-bg px-3 py-3 text-xs text-studio-muted">
+            Générez votre première affiche à l’étape 2 pour éditer ses textes en
+            direct.
+          </p>
+        ) : (
+          <div className="space-y-3">
             <div>
               <label className="mb-1 block text-[11px] font-semibold text-studio-muted">
-                Offre / Prix
+                Badge supérieur
               </label>
               <input
                 type="text"
-                value={copy.offerText}
-                onChange={(e) => onCopyChange('offerText', e.target.value)}
-                placeholder="-20% ou 19,90€"
-                className="w-full rounded-lg border border-studio-border bg-studio-bg/50 px-2.5 py-1.5 text-xs font-semibold text-studio-ink focus:border-studio-primary focus:bg-white focus:outline-none"
+                value={copy.badge}
+                onChange={(e) => onCopyChange('badge', e.target.value)}
+                className="w-full rounded-lg border border-studio-border bg-studio-bg/50 px-2.5 py-1.5 text-xs text-studio-ink focus:border-studio-primary focus:bg-white focus:outline-none"
               />
             </div>
 
             <div>
               <label className="mb-1 block text-[11px] font-semibold text-studio-muted">
-                Bouton (CTA)
+                Titre principal
+              </label>
+              <textarea
+                rows={2}
+                value={copy.headline}
+                onChange={(e) => onCopyChange('headline', e.target.value)}
+                className="w-full resize-none rounded-lg border border-studio-border bg-studio-bg/50 px-2.5 py-1.5 text-xs font-semibold text-studio-ink focus:border-studio-primary focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-studio-muted">
+                Sous-titre
+              </label>
+              <textarea
+                rows={2}
+                value={copy.subheadline}
+                onChange={(e) => onCopyChange('subheadline', e.target.value)}
+                className="w-full resize-none rounded-lg border border-studio-border bg-studio-bg/50 px-2.5 py-1.5 text-xs text-studio-ink focus:border-studio-primary focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold text-studio-muted">
+                  Offre / Prix
+                </label>
+                <input
+                  type="text"
+                  value={copy.offerText}
+                  onChange={(e) => onCopyChange('offerText', e.target.value)}
+                  placeholder="-20% ou 19,90€"
+                  className="w-full rounded-lg border border-studio-border bg-studio-bg/50 px-2.5 py-1.5 text-xs font-semibold text-studio-ink focus:border-studio-primary focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold text-studio-muted">
+                  Bouton (CTA)
+                </label>
+                <input
+                  type="text"
+                  value={copy.ctaText}
+                  onChange={(e) => onCopyChange('ctaText', e.target.value)}
+                  className="w-full rounded-lg border border-studio-border bg-studio-bg/50 px-2.5 py-1.5 text-xs text-studio-ink focus:border-studio-primary focus:bg-white focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-studio-muted">
+                Pied de page
               </label>
               <input
                 type="text"
-                value={copy.ctaText}
-                onChange={(e) => onCopyChange('ctaText', e.target.value)}
+                value={copy.footerText}
+                onChange={(e) => onCopyChange('footerText', e.target.value)}
                 className="w-full rounded-lg border border-studio-border bg-studio-bg/50 px-2.5 py-1.5 text-xs text-studio-ink focus:border-studio-primary focus:bg-white focus:outline-none"
               />
             </div>
           </div>
-
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold text-studio-muted">
-              Pied de page
-            </label>
-            <input
-              type="text"
-              value={copy.footerText}
-              onChange={(e) => onCopyChange('footerText', e.target.value)}
-              className="w-full rounded-lg border border-studio-border bg-studio-bg/50 px-2.5 py-1.5 text-xs text-studio-ink focus:border-studio-primary focus:bg-white focus:outline-none"
-            />
-          </div>
-        </div>
+        )}
       </section>
 
       {/* Bloc Palette HEX verrouillée */}
@@ -163,7 +188,7 @@ export function RightCustomizePanel({
               <span className="flex items-center gap-2">
                 <span
                   style={{ backgroundColor: item.hex }}
-                  className="h-4 w-4 rounded-md border border-slate-300 shadow-sm"
+                  className="h-4 w-4 rounded-md border border-stone-300 shadow-sm"
                 />
                 <span className="font-medium text-studio-ink">{item.label}</span>
               </span>
@@ -179,12 +204,11 @@ export function RightCustomizePanel({
           ))}
         </div>
 
-        {/* Règles clés de la DA */}
         <div className="mt-3 rounded-xl bg-studio-bg p-2.5">
           <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-studio-muted">
             Règles verrouillées
           </p>
-          <ul className="space-y-1 text-[11px] text-slate-700">
+          <ul className="space-y-1 text-[11px] text-stone-700">
             {daProfile.lockedRules.map((rule, idx) => (
               <li key={idx} className="flex items-start gap-1.5">
                 <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-studio-success" />
@@ -219,7 +243,7 @@ export function RightCustomizePanel({
             />
           ) : (
             <span className="text-xs font-semibold text-white/80">
-              Aucun logo
+              Aucun logo importé
             </span>
           )}
         </div>
