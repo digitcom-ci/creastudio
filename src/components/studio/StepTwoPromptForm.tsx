@@ -1,0 +1,155 @@
+'use client';
+
+import React, { useRef } from 'react';
+import { ImagePlus, Loader2, Sparkles, Wand2, X } from 'lucide-react';
+import type { CompanyDAProfile } from '@/types/brand-da';
+
+interface StepTwoPromptFormProps {
+  selectedDA: CompanyDAProfile;
+  prompt: string;
+  onPromptChange: (value: string) => void;
+  productImagePreview: string | null;
+  onProductImageSelect: (dataUrl: string | null) => void;
+  onGenerate: () => void;
+  isGenerating: boolean;
+}
+
+/**
+ * ÉTAPE 2 : Écrire ce que l'on souhaite annoncer + photo produit optionnelle
+ * (détourage auto via Fal.ai BiRefNet) + lancement de la génération.
+ */
+export function StepTwoPromptForm({
+  selectedDA,
+  prompt,
+  onPromptChange,
+  productImagePreview,
+  onProductImageSelect,
+  onGenerate,
+  isGenerating,
+}: StepTwoPromptFormProps) {
+  const productInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleProductUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        onProductImageSelect(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  return (
+    <section className="rounded-2xl border border-studio-border bg-white p-4 shadow-card">
+      <div className="mb-3 flex items-center gap-2">
+        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-50 text-xs font-bold text-studio-primary ring-1 ring-blue-200">
+          2
+        </span>
+        <h2 className="text-sm font-bold text-studio-ink">
+          Que voulez-vous annoncer ?
+        </h2>
+      </div>
+
+      <textarea
+        rows={4}
+        value={prompt}
+        onChange={(e) => onPromptChange(e.target.value)}
+        placeholder={`Ex : ${selectedDA.examplePrompts[0] || 'Nouvelle offre promotionnelle cette semaine...'}`}
+        className="w-full resize-none rounded-xl border border-studio-border bg-studio-bg/60 p-3 text-xs leading-relaxed text-studio-ink placeholder:text-slate-400 focus:border-studio-primary focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
+      />
+
+      {/* Boutons d'exemples rapides */}
+      <div className="mt-2.5">
+        <p className="mb-1.5 text-[11px] font-semibold text-studio-muted">
+          Exemples rapides pour {selectedDA.companyName} :
+        </p>
+        <div className="flex flex-col gap-1.5">
+          {selectedDA.examplePrompts.slice(0, 3).map((example, idx) => (
+            <button
+              key={idx}
+              type="button"
+              onClick={() => onPromptChange(example)}
+              className="truncate rounded-lg border border-studio-border bg-studio-bg/60 px-2.5 py-1.5 text-left text-[11px] text-slate-700 transition hover:border-studio-primary/50 hover:bg-blue-50/50 hover:text-studio-primary"
+              title={example}
+            >
+              <Sparkles className="mr-1.5 inline h-3 w-3 text-studio-primary" />
+              {example}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Upload photo produit brute (détourage auto BiRefNet) */}
+      <div className="mt-3">
+        <input
+          ref={productInputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          className="hidden"
+          onChange={handleProductUpload}
+        />
+
+        {productImagePreview ? (
+          <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/70 p-2">
+            <div className="flex items-center gap-2.5">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={productImagePreview}
+                alt="Produit importé"
+                className="h-10 w-10 rounded-lg border border-white bg-white object-contain p-0.5"
+              />
+              <div>
+                <p className="text-xs font-semibold text-emerald-900">
+                  Photo produit prête
+                </p>
+                <p className="text-[10px] text-emerald-700">
+                  Détourage automatique BiRefNet activé
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onProductImageSelect(null)}
+              className="rounded-lg p-1 text-emerald-700 hover:bg-emerald-100"
+              title="Retirer la photo produit"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => productInputRef.current?.click()}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-studio-border bg-white px-3 py-2 text-xs font-semibold text-studio-ink transition hover:border-studio-primary hover:bg-blue-50/40 hover:text-studio-primary"
+          >
+            <ImagePlus className="h-4 w-4 text-studio-primary" />
+            Ajouter une photo produit (détourage auto)
+          </button>
+        )}
+      </div>
+
+      {/* Gros bouton principal */}
+      <button
+        type="button"
+        onClick={onGenerate}
+        disabled={isGenerating}
+        className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-studio-primary px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-studio-primaryHover disabled:opacity-60"
+      >
+        {isGenerating ? (
+          <>
+            <Loader2 className="h-4 w-4 animate-spin" />
+            Création fidèle à la DA...
+          </>
+        ) : (
+          <>
+            <Wand2 className="h-4 w-4" />
+            Générer l’affiche dans cette DA
+          </>
+        )}
+      </button>
+    </section>
+  );
+}

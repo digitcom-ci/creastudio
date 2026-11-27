@@ -1,0 +1,166 @@
+'use client';
+
+import React, { useRef, useState } from 'react';
+import { Check, Loader2, Lock, UploadCloud } from 'lucide-react';
+import type { CompanyDAProfile } from '@/types/brand-da';
+
+interface StepOneDAPickerProps {
+  companies: CompanyDAProfile[];
+  selectedId: string;
+  onSelect: (da: CompanyDAProfile) => void;
+  onImportPoster: (file: File) => Promise<void>;
+  isExtracting: boolean;
+}
+
+/**
+ * ÉTAPE 1 : Choisir une DA enregistrée ou importer une nouvelle affiche modèle
+ * pour en extraire automatiquement la Direction Artistique via Gemini Vision.
+ */
+export function StepOneDAPicker({
+  companies,
+  selectedId,
+  onSelect,
+  onImportPoster,
+  isExtracting,
+}: StepOneDAPickerProps) {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const handleFiles = async (files: FileList | null) => {
+    const file = files?.[0];
+    if (!file) return;
+    await onImportPoster(file);
+  };
+
+  return (
+    <section className="rounded-2xl border border-studio-border bg-white p-4 shadow-card">
+      <div className="mb-3 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-50 text-xs font-bold text-studio-primary ring-1 ring-blue-200">
+            1
+          </span>
+          <h2 className="text-sm font-bold text-studio-ink">
+            Choisir ou importer la DA
+          </h2>
+        </div>
+        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-studio-success">
+          <Lock className="h-3 w-3" />
+          Charte verrouillée
+        </span>
+      </div>
+
+      {/* Bibliothèque des DA enregistrées */}
+      <div className="space-y-2">
+        {companies.map((da) => {
+          const isSelected = da.id === selectedId;
+          return (
+            <button
+              key={da.id}
+              type="button"
+              onClick={() => onSelect(da)}
+              className={`group flex w-full items-center gap-3 rounded-xl border p-2.5 text-left transition ${
+                isSelected
+                  ? 'border-studio-primary bg-blue-50/60 ring-1 ring-studio-primary/30'
+                  : 'border-studio-border bg-white hover:border-slate-300 hover:bg-slate-50/70'
+              }`}
+            >
+              {/* Miniature de l'affiche modèle */}
+              <div className="relative h-14 w-10 shrink-0 overflow-hidden rounded-lg border border-studio-border bg-slate-100">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={da.referencePosterUrl}
+                  alt={da.companyName}
+                  className="h-full w-full object-cover"
+                />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="truncate text-xs font-bold text-studio-ink">
+                    {da.companyName}
+                  </p>
+                  {isSelected && (
+                    <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-studio-primary text-white">
+                      <Check className="h-2.5 w-2.5" />
+                    </span>
+                  )}
+                </div>
+                <p className="truncate text-[11px] text-studio-muted">
+                  {da.sector}
+                </p>
+                {/* Pastilles HEX de la palette verrouillée */}
+                <div className="mt-1.5 flex items-center gap-1">
+                  {[
+                    da.palette.primary,
+                    da.palette.accent,
+                    da.palette.background,
+                    da.palette.surface,
+                  ].map((hex, idx) => (
+                    <span
+                      key={`${da.id}-${idx}`}
+                      style={{ backgroundColor: hex }}
+                      className="h-3.5 w-3.5 rounded-full border border-slate-300/80 shadow-sm"
+                      title={hex}
+                    />
+                  ))}
+                  <span className="ml-1 text-[10px] font-medium text-studio-muted">
+                    {da.typography.headingFont}
+                  </span>
+                </div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Zone glisser-déposer pour extraire une nouvelle DA */}
+      <div
+        onDragOver={(e) => {
+          e.preventDefault();
+          setIsDragging(true);
+        }}
+        onDragLeave={() => setIsDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setIsDragging(false);
+          void handleFiles(e.dataTransfer.files);
+        }}
+        onClick={() => !isExtracting && fileInputRef.current?.click()}
+        className={`mt-3 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-3 py-4 text-center transition ${
+          isDragging
+            ? 'border-studio-primary bg-blue-50/70'
+            : 'border-slate-300 bg-studio-bg/70 hover:border-studio-primary/70 hover:bg-blue-50/30'
+        }`}
+      >
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          className="hidden"
+          onChange={(e) => {
+            void handleFiles(e.target.files);
+            e.target.value = '';
+          }}
+        />
+        {isExtracting ? (
+          <>
+            <Loader2 className="mb-1.5 h-5 w-5 animate-spin text-studio-primary" />
+            <p className="text-xs font-semibold text-studio-primary">
+              Analyse Vision de la DA en cours...
+            </p>
+          </>
+        ) : (
+          <>
+            <UploadCloud className="mb-1.5 h-5 w-5 text-studio-primary" />
+            <p className="text-xs font-semibold text-studio-ink">
+              Importer une nouvelle affiche modèle
+            </p>
+            <p className="mt-0.5 text-[11px] text-studio-muted">
+              Glissez un PNG/JPG — extraction auto des couleurs, typos et zones
+            </p>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
